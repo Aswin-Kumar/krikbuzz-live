@@ -45,6 +45,17 @@ main{max-width:1200px}.ca{order:3}.cb{order:2}.cc{order:1}
 @media(min-width:760px){header{grid-template-columns:440px minmax(0,360px);justify-content:center;gap:32px}#runs{font-size:5rem}}
 @media(min-width:1000px){main{grid-template-columns:repeat(3,minmax(0,1fr))}.ca{order:1}.cc{order:3}#feed{max-height:470px}}
 @media(max-width:999px){main{grid-template-columns:minmax(0,1fr);max-width:640px}.col{display:contents}section:has(#auth){order:1}section:has(#buckets){order:2}section:has(#feed){order:3}section:has(#ask){order:4}section:has(#say){order:5}section:has(#board){order:6}}
+@media(min-width:1000px) and (min-height:560px){
+body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{padding:6px 16px;grid-template-columns:250px 320px;flex:none}#stadium{max-width:250px}#runs{font-size:3.6rem}#over{margin:4px 0;min-height:30px}.b{width:30px;height:30px}
+main{flex:1;min-height:0;width:100%;align-items:stretch;grid-template-rows:minmax(0,1fr);padding:10px 12px}
+.col{min-height:0;gap:10px;overflow:auto}section{padding:10px 14px;box-shadow:none}h2{margin-bottom:6px;font-size:1.2rem}input,button{padding:7px 12px}#auth{gap:6px}#answer{margin:4px 0 0;min-height:1.4em}
+section:has(#feed),section:has(#say),section:has(#board){flex:1 0 130px;display:flex;flex-direction:column;min-height:0}
+#feed,#chat,#board{flex:1;min-height:0;max-height:none;overflow:auto}#say{flex:none}}
+body.guest{height:auto;min-height:100dvh;overflow:auto;display:block}
+body.guest header{display:block}body.guest #score,body.guest .ca,body.guest .cb,body.guest section:has(#board){display:none!important}
+body.guest main{display:block;max-width:440px;margin:0 auto}body.guest .col{display:block;overflow:visible}
+#logout{padding:2px 10px;font-size:.8rem;margin-right:8px}
 </style>
 <header><div id="stadium"><svg viewBox="0 0 400 224" role="img" aria-label="Animated cricket ground">
 <defs><radialGradient id="g"><stop offset="0" stop-color="#3fae62"/><stop offset="1" stop-color="#146a3a"/></radialGradient></defs>
@@ -56,7 +67,7 @@ main{max-width:1200px}.ca{order:3}.cb{order:2}.cc{order:1}
 <g stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"><path d="M133 137v17l-7 14m7-14 8 14M133 141l12 7"/><path d="M290 137v17l-8 14m8-14 8 14M290 142l-13-10"/></g>
 <circle cx="133" cy="129" r="7" fill="#ffd23f"/><circle cx="290" cy="129" r="7" fill="#4cc3ff"/>
 <path id="bat" d="M145 148l12 20" stroke="#e8a95b" stroke-width="7" stroke-linecap="round"/>
-<circle id="ball" cx="0" cy="0" r="6" fill="#e3132f" stroke="#fff" transform="translate(280 130)"/></svg><div id="shout" aria-hidden="true"></div></div><div id="score"><div id="team">Loading match…</div><div id="runs">–</div><div id="over" aria-label="Balls in this over"></div><div id="meta" aria-live="polite"></div><small id="conn" role="status">Connecting</small></div></header>
+<circle id="ball" cx="0" cy="0" r="6" fill="#e3132f" stroke="#fff" transform="translate(280 130)"/></svg><div id="shout" aria-hidden="true"></div></div><div id="score"><div id="team">Loading match…</div><div id="runs">–</div><div id="over" aria-label="Balls in this over"></div><div id="meta" aria-live="polite"></div><button id="logout" type="button">Log out</button> <small id="conn" role="status">Connecting</small></div></header>
 <main>
 <div class="col ca"><section><h2>Ball by ball</h2><ul id="feed"><li id="empty">Waiting for the first ball</li></ul></section></div>
 <div class="col cb"><section><h2 id="openLabel">Predict the next over</h2><div id="buckets"></div></section>
@@ -73,7 +84,7 @@ let token=sessionStorage.token,last=0,open,wait=500;
 let overKey,timer;const note=t=>{$('note').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('note').textContent='',4000)};
 async function api(path,body){
   const r=await fetch('/api'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:body&&JSON.stringify(body)});
-  const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+  const d=await r.json();if(r.status===401&&token)logout();if(!r.ok)throw Error(d.error);return d}
 const item=(list,text,top)=>{const li=document.createElement('li');li.textContent=text;$(list)[top?'prepend':'append'](li);return li};
 function scoreboard(s,innings){$('team').textContent=TEAMS[innings-1]+' batting';$('runs').textContent=s.runs+'/'+s.wickets;
   $('meta').textContent=s.overs+' overs, run rate '+s.runRate}
@@ -102,7 +113,8 @@ function connect(){const ws=new WebSocket(`${location.protocol==='https:'?'wss':
   ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type==='ball')ball(m);else if(m.type==='chat')chat(m);
     else{const li=$('b'+m.seq);if(li){const t=li.querySelector('span');t.textContent=t.textContent.split(' ')[0]+'  '+m.text}}};
   ws.onclose=()=>{$('conn').textContent='Reconnecting, missed balls will be replayed';setTimeout(connect,wait);wait=Math.min(wait*2,8000)}}
-const signedIn=()=>$('account').hidden=!!token;
+const signedIn=()=>{$('account').hidden=!!token;document.body.classList.toggle('guest',!token);scrollTo(0,0)};
+const logout=()=>{delete sessionStorage.token;token=undefined;signedIn()};$('logout').onclick=logout;
 $('auth').onsubmit=async e=>{e.preventDefault();try{const d=await api('/auth/'+e.submitter.value,Object.fromEntries(new FormData(e.target)));
   token=sessionStorage.token=d.token;signedIn();note('Welcome, '+d.user.name)}catch(x){note(x.message)}};
 ['0-5','6-10','11+'].forEach(bucket=>{const b=document.createElement('button');b.textContent=bucket+' runs';
